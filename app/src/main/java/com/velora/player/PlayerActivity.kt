@@ -415,7 +415,7 @@ private fun PlayerScreen(act: PlayerActivity, prefs: Prefs) {
             if (mp != null) {
                 isPlaying = mp.isPlaying
                 val st = mp.playerState
-                buffering = st == IMedia.State.Opening || st == IMedia.State.Buffering
+                buffering = st == IMedia.State.Opening
                 pos = mp.time.coerceAtLeast(0L)
                 val len = mp.length
                 dur = if (len > 0) len else (Controller.current()?.durationMs ?: 0L)
@@ -513,7 +513,7 @@ private fun PlayerScreen(act: PlayerActivity, prefs: Prefs) {
             DisposableEffect(layout) {
                 val mp = Vlc.player(ctx)
                 mp.attachViews(layout, null, true, false)
-                val lis = View.OnLayoutChangeListener { _, l, t, r, b, _, _, _ ->
+                val lis = View.OnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
                     if (r - l > 0 && b - t > 0) mp.getVLCVout().setWindowSize(r - l, b - t)
                 }
                 layout.addOnLayoutChangeListener(lis)
