@@ -26,3 +26,9 @@ Package id `com.velora.player`; a fixed signing key is included so later builds 
 - Animations across the app and settings (theme changes glide, screens slide, lists rise in, soft player open/close).
 - Player top bar: back button, full title and icon pill on one row, no full-width background.
 - Sort & filter sheet (name, date, length, size, watch status).
+
+## v1.2.1
+- CI now builds a **release** APK (R8-minified, resources shrunk, arm64 only, native libs compressed) - much smaller and far smoother than the debug build.
+- Lighter animations; thumbnails decode at small size; player stops redrawing while controls are hidden.
+- Picture-in-picture: video output re-attached so the picture no longer disappears.
+- Blue + white app icons.

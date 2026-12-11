@@ -140,6 +140,7 @@ import coil.compose.AsyncImage
 import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
 import coil.request.videoFrameMillis
+import coil.size.Size
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -278,7 +279,7 @@ private fun HomeScreen(prefs: Prefs, mode: Int, accent: Int, onMode: (Int) -> Un
         }
     }
 
-    val loader = remember { ImageLoader.Builder(ctx).components { add(VideoFrameDecoder.Factory()) }.crossfade(true).build() }
+    val loader = remember { ImageLoader.Builder(ctx).components { add(VideoFrameDecoder.Factory()) }.crossfade(120).build() }
 
     fun open(list: List<Video>, i: Int) {
         Queue.items = list; Queue.index = i
@@ -303,16 +304,7 @@ private fun HomeScreen(prefs: Prefs, mode: Int, accent: Int, onMode: (Int) -> Un
     Box(Modifier.fillMaxSize().background(bg)) {
         AnimatedContent(
             targetState = Screen(tab, openFolder),
-            transitionSpec = {
-                val dir = when {
-                    targetState.tab != initialState.tab -> if (targetState.tab > initialState.tab) 1 else -1
-                    targetState.folder != null && initialState.folder == null -> 1
-                    else -> -1
-                }
-                val enter = slideInHorizontally(tween(360, easing = FastOutSlowInEasing)) { (it * 0.2f).toInt() * dir } + fadeIn(tween(300, delayMillis = 60))
-                val exit = slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -(it * 0.2f).toInt() * dir } + fadeOut(tween(160))
-                enter togetherWith exit
-            },
+            transitionSpec = { fadeIn(tween(200, delayMillis = 30)) togetherWith fadeOut(tween(110)) },
             label = "screen",
         ) { sc ->
             if (sc.tab == 2) {
@@ -522,7 +514,7 @@ private fun VideoCard(v: Video, loader: ImageLoader, progress: Float?, modifier:
     Column(modifier.pressClick(0.97f, onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
             AsyncImage(
-                model = ImageRequest.Builder(ctx).data(v.uri).videoFrameMillis(3000).crossfade(true).build(),
+                model = remember(v.uri) { ImageRequest.Builder(ctx).data(v.uri).videoFrameMillis(3000).size(Size(400, 250)).crossfade(120).build() },
                 imageLoader = loader, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
             )
             if (v.durationMs > 0) Text(
@@ -553,8 +545,10 @@ private fun ContinueSection(recent: List<Pair<Video, Float>>, loader: ImageLoade
 
 @Composable
 private fun FolderRow(f: Folder, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val now = System.currentTimeMillis() / 1000
-    val fresh = f.items.count { now - it.dateAdded < 3 * 86400 }
+    val fresh = remember(f) {
+        val now = System.currentTimeMillis() / 1000
+        f.items.count { now - it.dateAdded < 3 * 86400 }
+    }
     Row(modifier.fillMaxWidth().pressClick(0.98f, onClick), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(width = 64.dp, height = 54.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))

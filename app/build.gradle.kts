@@ -11,9 +11,9 @@ android {
         applicationId = "com.velora.player"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.2"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        versionCode = 3
+        versionName = "1.2.1"
+        ndk { abiFilters += listOf("arm64-v8a") } // 64-bit phones only: roughly halves the APK
     }
 
     // Fixed signing key so every future build installs as an update over the previous one
@@ -28,7 +28,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -49,7 +51,10 @@ android {
     lint { abortOnError = false; checkReleaseBuilds = false }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        jniLibs { pickFirsts += listOf("**/libc++_shared.so") }
+        jniLibs {
+            pickFirsts += listOf("**/libc++_shared.so")
+            useLegacyPackaging = true // compress the VLC native libraries inside the APK
+        }
     }
 }
 

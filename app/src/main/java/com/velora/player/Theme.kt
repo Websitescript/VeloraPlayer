@@ -58,7 +58,7 @@ fun VeloraTheme(mode: Int, accent: Int, content: @Composable () -> Unit) {
         outline = Color(0xFFD9DCE2),
     )
     // every colour glides to its new value, so changing theme / mode / accent animates the whole app
-    val spec = tween<Color>(380)
+    val spec = tween<Color>(260)
     val animated = scheme.copy(
         primary = animateColorAsState(scheme.primary, spec, label = "cPrimary").value,
         onPrimary = animateColorAsState(scheme.onPrimary, spec, label = "cOnPrimary").value,
@@ -94,13 +94,13 @@ fun Modifier.pressClick(scaleTo: Float = 0.94f, onClick: () -> Unit): Modifier =
 }
 
 /** Items fade + rise into place one after another (index = position in the list). */
-fun Modifier.enterAnim(index: Int, stepMs: Int = 45): Modifier = composed {
+fun Modifier.enterAnim(index: Int, stepMs: Int = 30): Modifier = composed {
     // only the first few items animate; items scrolled in later appear instantly
     val a = remember { Animatable(if (index > 10) 1f else 0f) }
-    LaunchedEffect(Unit) { if (a.value < 1f) a.animateTo(1f, tween(420, delayMillis = index.coerceAtLeast(0) * stepMs, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(Unit) { if (a.value < 1f) a.animateTo(1f, tween(300, delayMillis = index.coerceIn(0, 8) * stepMs, easing = FastOutSlowInEasing)) }
     this.graphicsLayer {
         alpha = a.value
-        translationY = (1f - a.value) * 28.dp.toPx()
+        translationY = (1f - a.value) * 14.dp.toPx()
     }
 }
 

@@ -199,7 +199,9 @@ class PlayerActivity : ComponentActivity() {
     fun enterPip() {
         if (Build.VERSION.SDK_INT < 26) return
         try {
-            enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9)).build())
+            val b = PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9))
+            if (Build.VERSION.SDK_INT >= 31) b.setSeamlessResizeEnabled(false) // avoids the black/lost video surface
+            enterPictureInPictureMode(b.build())
         } catch (_: Exception) {
         }
     }
@@ -432,14 +434,18 @@ private fun PlayerScreen(act: PlayerActivity, prefs: Prefs) {
                 isPlaying = mp.isPlaying
                 val st = mp.playerState
                 buffering = st == IMedia.State.Opening
-                pos = mp.time.coerceAtLeast(0L)
                 val len = mp.length
-                dur = if (len > 0) len else (Controller.current()?.durationMs ?: 0L)
+                // the seek bar only needs fresh numbers while the controls are on screen -
+                // updating them while hidden recomposed the whole player for nothing
+                if (showControls || audioMode || dialog.isNotEmpty() || pos == 0L) {
+                    pos = mp.time.coerceAtLeast(0L)
+                    dur = if (len > 0) len else (Controller.current()?.durationMs ?: 0L)
+                }
                 speed = mp.rate
                 Controller.applyResume()
                 if (++tick % 12 == 0 && isPlaying) Controller.saveProgress(prefs)
             }
-            delay(250)
+            delay(if (showControls || audioMode) 250L else 600L)
         }
     }
 
@@ -537,6 +543,20 @@ private fun PlayerScreen(act: PlayerActivity, prefs: Prefs) {
                 onDispose { layout.removeOnLayoutChangeListener(lis); try { mp.detachViews() } catch (_: Exception) { } }
             }
             AndroidView(factory = { layout }, modifier = Modifier.fillMaxSize())
+            // Picture-in-picture resizes the window and the video surface is lost (sound only).
+            // Re-attach the video output once the window has settled, entering and leaving PiP.
+            val firstRun = remember { booleanArrayOf(true) }
+            LaunchedEffect(inPip) {
+                if (firstRun[0]) { firstRun[0] = false; return@LaunchedEffect }
+                delay(300)
+                val mp = Vlc.mp ?: return@LaunchedEffect
+                try {
+                    mp.detachViews()
+                    mp.attachViews(layout, null, true, false)
+                    if (layout.width > 0 && layout.height > 0) mp.getVLCVout().setWindowSize(layout.width, layout.height)
+                    mp.setVideoScale(scaleTypes[fit])
+                } catch (_: Exception) { }
+            }
         }
 
         if (!inPip) {
