@@ -29,7 +29,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -125,6 +128,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -208,6 +213,12 @@ class PlayerActivity : ComponentActivity() {
         super.onStop()
         Controller.saveProgress(prefs)
         if (!audioMode.value) Vlc.mp?.pause()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun finish() {
+        super.finish()
+        overridePendingTransition(R.anim.main_return, R.anim.player_exit)
     }
 
     override fun onDestroy() {
@@ -304,6 +315,7 @@ private fun PlayerScreen(act: PlayerActivity, prefs: Prefs) {
     var sleepMin by remember { mutableIntStateOf(0) }
     var seekSec by remember { mutableIntStateOf(prefs.seekSec) }
     var holdSpeed by remember { mutableFloatStateOf(prefs.holdSpeed) }
+    var quick by remember { mutableFloatStateOf(prefs.quickSpeed) } // 0 = quick button removed
     var fb by remember { mutableStateOf<Triple<Boolean, Int, Int>?>(null) }
     var lastFb by remember { mutableStateOf<Triple<Boolean, Int, Int>?>(null) }
     var swipeTarget by remember { mutableStateOf<Long?>(null) }
@@ -340,6 +352,10 @@ private fun PlayerScreen(act: PlayerActivity, prefs: Prefs) {
         speed = r
     }
     fun stepSpeed(d: Float) = setSpeed((Vlc.mp?.rate ?: 1f) + d)
+    fun setQuick(v: Float) {
+        quick = if (v <= 0f) 0f else (v.coerceIn(0.25f, 4f) * 20f).roundToInt() / 20f
+        prefs.quickSpeed = quick
+    }
 
     // ---- item changes ----
     DisposableEffect(Unit) {
@@ -642,25 +658,33 @@ private fun PlayerScreen(act: PlayerActivity, prefs: Prefs) {
             ) { DarkBtn(Icons.Filled.LockOpen, "Unlock", 56.dp) { locked = false; showControls = true; interaction++ } }
 
             // ---------------- top bar ----------------
+            // floating back button + title on one row, icon pill on the right; no full-width background
             AnimatedVisibility(
                 visible = showUi, modifier = Modifier.align(Alignment.TopCenter),
                 enter = slideInVertically(tween(260)) { -it / 2 } + fadeIn(tween(260)), exit = slideOutVertically(tween(200)) { -it / 2 } + fadeOut(tween(200)),
             ) {
-                Column(Modifier.fillMaxWidth().background(GlassDark).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        DarkBtn(Icons.Filled.ArrowBack, "Back", 42.dp) { act.finish() }
-                        Spacer(Modifier.weight(1f))
-                        if (!audioMode) DarkBtn(Icons.Filled.PhotoCamera, "Screenshot", 42.dp) { screenshot() }
-                        Spacer(Modifier.width(8.dp))
-                        DarkBtn(if (audioMode) Icons.Filled.Videocam else Icons.Filled.Headphones, "Play as audio", 42.dp, active = audioMode) { setAudioOnly(!audioMode) }
-                        if (!audioMode) { Spacer(Modifier.width(8.dp)); DarkBtn(Icons.Filled.PictureInPictureAlt, "Picture in picture", 42.dp) { act.enterPip() } }
-                        Spacer(Modifier.width(8.dp))
-                        DarkBtn(Icons.Filled.ScreenRotation, "Rotate", 42.dp) { portraitLock = !(portraitLock ?: audioMode) }
+                val glow = TextStyle(shadow = Shadow(Color(0xB3000000), Offset(0f, 2f), 10f))
+                Row(
+                    Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Box(Modifier.size(46.dp).clip(CircleShape).background(GlassDark).border(1.dp, Edge, CircleShape)) {
+                        DarkBtn(Icons.Filled.ArrowBack, "Back", 46.dp, flat = true) { act.finish() }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    // the complete title - never cut off
-                    Text(title, color = Color.White, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
-                    if (subLine.isNotEmpty()) Text(subLine, color = Color(0xA6FFFFFF), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                    // the complete title - never cut off, it wraps instead
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp).padding(top = 2.dp)) {
+                        Text(title, color = Color.White, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, style = glow)
+                        if (subLine.isNotEmpty()) Text(subLine, color = Color(0xCCFFFFFF), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp), style = glow)
+                    }
+                    Row(
+                        Modifier.clip(RoundedCornerShape(30.dp)).background(GlassDark).border(1.dp, Edge, RoundedCornerShape(30.dp)).padding(horizontal = 4.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (!audioMode) DarkBtn(Icons.Filled.PhotoCamera, "Screenshot", 40.dp, flat = true) { screenshot() }
+                        DarkBtn(if (audioMode) Icons.Filled.Videocam else Icons.Filled.Headphones, "Play as audio", 40.dp, active = audioMode, flat = !audioMode) { setAudioOnly(!audioMode) }
+                        if (!audioMode) DarkBtn(Icons.Filled.PictureInPictureAlt, "Picture in picture", 40.dp, flat = true) { act.enterPip() }
+                        DarkBtn(Icons.Filled.ScreenRotation, "Rotate", 40.dp, flat = true) { portraitLock = !(portraitLock ?: audioMode) }
+                    }
                 }
             }
 
@@ -690,7 +714,12 @@ private fun PlayerScreen(act: PlayerActivity, prefs: Prefs) {
                         }
                     }
                     val stepper: @Composable () -> Unit = {
-                        SpeedStepper(speed, accent, onMinus = { stepSpeed(-0.05f) }, onPlus = { stepSpeed(0.05f) }, onOpen = { dialog = "speed" }, onQuick = { setSpeed(if (abs(speed - 1.75f) < 0.01f) 1f else 1.75f) })
+                        SpeedStepper(
+                            speed, quick, accent,
+                            onMinus = { stepSpeed(-0.05f) }, onPlus = { stepSpeed(0.05f) }, onOpen = { dialog = "speed" },
+                            onQuick = { if (quick > 0f) setSpeed(if (abs(speed - quick) < 0.01f) 1f else quick) },
+                            onQuickEdit = { dialog = "quick" },
+                        )
                     }
                     val options: @Composable () -> Unit = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -754,6 +783,23 @@ private fun PlayerScreen(act: PlayerActivity, prefs: Prefs) {
                                 }
                             }
                         }
+                        "quick" -> {
+                            Text("Tap the button to jump to this speed, tap again to return to 1x.", color = Color(0x99FFFFFF), fontSize = 13.sp)
+                            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                StepCircle(Icons.Filled.Remove) { if (quick > 0f) setQuick(quick - 0.05f) }
+                                Text(if (quick > 0f) speedLabel(quick) else "Off", fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = accent)
+                                StepCircle(Icons.Filled.Add) { setQuick(if (quick > 0f) quick + 0.05f else 1.75f) }
+                            }
+                            PLabel("Presets")
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f).forEach { s ->
+                                    PanelChip(speedLabel(s), abs(quick - s) < 0.01f, accent, onAccent) { setQuick(s) }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            PanelRow("Remove this button", false, accent, icon = Icons.Filled.Close) { setQuick(0f); dialog = "" }
+                            Text("You can bring it back any time from More.", color = Color(0x80FFFFFF), fontSize = 12.sp)
+                        }
                         "subs" -> {
                             val list = trackList(true)
                             val curId = try { Vlc.mp?.getSpuTrack() ?: -1 } catch (_: Exception) { -1 }
@@ -774,6 +820,8 @@ private fun PlayerScreen(act: PlayerActivity, prefs: Prefs) {
                             PanelChips(listOf("Off", "15 min", "30 min", "45 min", "60 min"), listOf(0, 15, 30, 45, 60).indexOf(sleepMin), accent, onAccent) { sleepMin = listOf(0, 15, 30, 45, 60)[it] }
                             PLabel("Skip step (double-tap the sides)")
                             PanelChips(listOf("5 s", "10 s", "15 s", "30 s"), listOf(5, 10, 15, 30).indexOf(seekSec), accent, onAccent) { seekSec = listOf(5, 10, 15, 30)[it]; prefs.seekSec = seekSec }
+                            PLabel("Quick speed button (long-press it to edit)")
+                            PanelChips(listOf("Off", "1.25x", "1.5x", "1.75x", "2x", "2.5x", "3x"), listOf(0f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f).indexOfFirst { abs(it - quick) < 0.01f }, accent, onAccent) { setQuick(listOf(0f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)[it]) }
                             PLabel("Hold-to-speed (press and hold the video)")
                             PanelChips(listOf("1.5x", "1.75x", "2x", "3x", "4x"), listOf(1.5f, 1.75f, 2f, 3f, 4f).indexOf(holdSpeed), accent, onAccent) { holdSpeed = listOf(1.5f, 1.75f, 2f, 3f, 4f)[it]; prefs.holdSpeed = holdSpeed }
                         }
@@ -798,6 +846,7 @@ private fun panelTitle(s: String) = when (s) {
     "speed" -> "Playback speed"
     "audio" -> "Audio track"
     "subs" -> "Subtitles"
+    "quick" -> "Quick speed button"
     else -> "More"
 }
 
@@ -830,23 +879,54 @@ private fun DarkBtn(icon: ImageVector, desc: String, size: Dp, active: Boolean =
 }
 
 @Composable
-private fun SpeedStepper(speed: Float, accent: Color, onMinus: () -> Unit, onPlus: () -> Unit, onOpen: () -> Unit, onQuick: () -> Unit) {
+private fun SpeedStepper(
+    speed: Float, quick: Float, accent: Color,
+    onMinus: () -> Unit, onPlus: () -> Unit, onOpen: () -> Unit, onQuick: () -> Unit, onQuickEdit: () -> Unit,
+) {
     val fast = abs(speed - 1f) > 0.01f
+    val speedColor by animateColorAsState(if (fast) accent else Color.White, tween(200), label = "spc")
+    // remember the last real value so the button can shrink away while still showing its label
+    val lastQuick = remember { mutableFloatStateOf(1.75f) }
+    if (quick > 0f) lastQuick.floatValue = quick
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.clip(RoundedCornerShape(22.dp)).background(Color(0x26FFFFFF)), verticalAlignment = Alignment.CenterVertically) {
             StepHold(Icons.Filled.Remove, onMinus)
             Text(
-                speedLabel(speed), color = if (fast) accent else Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, textAlign = TextAlign.Center,
+                speedLabel(speed), color = speedColor, fontWeight = FontWeight.Bold, fontSize = 14.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.width(58.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onOpen() }.padding(vertical = 10.dp),
             )
             StepHold(Icons.Filled.Add, onPlus)
         }
-        Spacer(Modifier.width(8.dp))
-        val q = abs(speed - 1.75f) < 0.01f
-        Text(
-            "1.75x", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (q) MaterialTheme.colorScheme.onPrimary else Color.White,
-            modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (q) accent else Color(0x26FFFFFF)).pressClick(0.92f, onQuick).padding(horizontal = 12.dp, vertical = 10.dp),
-        )
+        AnimatedVisibility(
+            visible = quick > 0f,
+            enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = 400f)) + expandHorizontally(),
+            exit = fadeOut(tween(160)) + scaleOut(tween(160)) + shrinkHorizontally(),
+        ) {
+            val q = abs(speed - lastQuick.floatValue) < 0.01f
+            val onAccent = MaterialTheme.colorScheme.onPrimary
+            val bg by animateColorAsState(if (q) accent else Color(0x26FFFFFF), tween(200), label = "qbg")
+            val fg by animateColorAsState(if (q) onAccent else Color.White, tween(200), label = "qfg")
+            var pressed by remember { mutableStateOf(false) }
+            val sc by animateFloatAsState(if (pressed) 0.92f else 1f, spring(dampingRatio = 0.6f, stiffness = 600f), label = "qsc")
+            val tap by rememberUpdatedState(onQuick)
+            val hold by rememberUpdatedState(onQuickEdit)
+            Row {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    speedLabel(lastQuick.floatValue), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg,
+                    modifier = Modifier.graphicsLayer { scaleX = sc; scaleY = sc }
+                        .clip(RoundedCornerShape(20.dp)).background(bg)
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onPress = { pressed = true; tryAwaitRelease(); pressed = false },
+                                onTap = { tap() },
+                                onLongPress = { hold() },
+                            )
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+            }
+        }
     }
 }
 
@@ -941,9 +1021,11 @@ private fun PLabel(t: String) {
 
 @Composable
 private fun PanelChip(label: String, selected: Boolean, accent: Color, onAccent: Color, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (selected) accent else Color(0x1FFFFFFF), tween(220), label = "chipBg")
+    val fg by animateColorAsState(if (selected) onAccent else Color.White, tween(220), label = "chipFg")
     Text(
-        label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (selected) onAccent else Color.White,
-        modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(if (selected) accent else Color(0x1FFFFFFF)).pressClick(0.93f, onClick).padding(horizontal = 14.dp, vertical = 9.dp),
+        label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg,
+        modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(bg).pressClick(0.93f, onClick).padding(horizontal = 14.dp, vertical = 9.dp),
     )
 }
 
@@ -957,8 +1039,9 @@ private fun PanelChips(labels: List<String>, selected: Int, accent: Color, onAcc
 
 @Composable
 private fun PanelRow(label: String, selected: Boolean, accent: Color, icon: ImageVector? = null, onClick: () -> Unit) {
+    val rowBg by animateColorAsState(if (selected) accent.copy(alpha = 0.22f) else Color(0x14FFFFFF), tween(220), label = "rowBg")
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (selected) accent.copy(alpha = 0.22f) else Color(0x14FFFFFF)).pressClick(0.98f, onClick).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(rowBg).pressClick(0.98f, onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Icon(icon, null, tint = accent, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)) }

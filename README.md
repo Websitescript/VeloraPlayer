@@ -1,4 +1,4 @@
-# Velora - video player
+# Velora
 
 Android video player built on the VLC engine (libVLC): plays practically every format and keeps seeking,
 the progress bar and playback speed working on MKV files.
@@ -15,3 +15,14 @@ the progress bar and playback speed working on MKV files.
 ## Build
 Upload this folder to a GitHub repo and run **Actions -> Build APK**. The APK is in the `Velora-APK` artifact.
 Package id `com.velora.player`; a fixed signing key is included so later builds install as updates.
+
+
+## v1.2
+- Quick speed button in the player is now editable (long-press it, or More / Settings) and can be removed.
+- App icons recoloured blue; "Velora 1" is the default icon.
+- Bottom navigation spacing fixed.
+- "Continue watching" now also shows on the Folders tab.
+- App name is just "Velora".
+- Animations across the app and settings (theme changes glide, screens slide, lists rise in, soft player open/close).
+- Player top bar: back button, full title and icon pill on one row, no full-width background.
+- Sort & filter sheet (name, date, length, size, watch status).

@@ -13,8 +13,8 @@
 
     <application
         android:allowBackup="true"
-        android:icon="@mipmap/ic_blue"
-        android:roundIcon="@mipmap/ic_blue"
+        android:icon="@mipmap/ic_lime1"
+        android:roundIcon="@mipmap/ic_lime1"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
@@ -27,7 +27,7 @@
         <!-- Launcher icons: exactly one alias is enabled at a time (Settings > App icon) -->
         <activity-alias
             android:name=".IconBlue"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_blue"
             android:roundIcon="@mipmap/ic_blue"
@@ -40,7 +40,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconLime1"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_lime1"
             android:roundIcon="@mipmap/ic_lime1"
