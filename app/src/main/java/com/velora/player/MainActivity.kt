@@ -713,7 +713,7 @@ private fun SettingsScreen(prefs: Prefs, mode: Int, accent: Int, onMode: (Int) -
                                 .pressClick(0.88f) { onAccent(argb.toInt()); hex = hexOf(argb.toInt()).removePrefix("#"); hexError = false },
                             contentAlignment = Alignment.Center,
                         ) {
-                            AnimatedVisibility(visible = on, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                            androidx.compose.animation.AnimatedVisibility(visible = on, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
                                 Icon(Icons.Filled.Check, name, tint = if (c.luminance() > 0.55f) Color.Black else Color.White)
                             }
                         }
