@@ -1,0 +1,59 @@
+name: Build APK
+
+# Upload VeloraPlayer.zip to the repo (Add file > Upload files) and this builds the app from it.
+# If there is no zip in the repo, the project files in the repo are built instead.
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack the uploaded zip (if any)
+        run: |
+          shopt -s nullglob
+          ZIP=""
+          for z in VeloraPlayer.zip *.zip; do
+            if [ -f "$z" ]; then ZIP="$z"; break; fi
+          done
+          if [ -n "$ZIP" ]; then
+            echo "Unpacking $ZIP"
+            rm -rf "$RUNNER_TEMP/unz" "$RUNNER_TEMP/proj"
+            mkdir -p "$RUNNER_TEMP/unz" "$RUNNER_TEMP/proj"
+            unzip -q "$ZIP" -d "$RUNNER_TEMP/unz"
+            S=$(find "$RUNNER_TEMP/unz" -name settings.gradle.kts | head -1)
+            if [ -z "$S" ]; then echo "No Android project found inside $ZIP"; exit 1; fi
+            cp -a "$(dirname "$S")"/. "$RUNNER_TEMP/proj/"
+            echo "PROJ=$RUNNER_TEMP/proj" >> "$GITHUB_ENV"
+          else
+            echo "No zip found - building the files in the repo"
+            echo "PROJ=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Accept Android SDK licenses (SDK is preinstalled on the runner)
+        run: |
+          mkdir -p "$ANDROID_HOME/licenses"
+          echo -e "\n24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$ANDROID_HOME/licenses/android-sdk-license"
+          echo -e "\n84831b9409646a918e30573bab4c9c91346d8abd" > "$ANDROID_HOME/licenses/android-sdk-preview-license"
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.9
+
+      - name: Build release APK (small + fast)
+        working-directory: ${{ env.PROJ }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Velora-APK
+          path: ${{ env.PROJ }}/app/build/outputs/apk/release/*.apk
